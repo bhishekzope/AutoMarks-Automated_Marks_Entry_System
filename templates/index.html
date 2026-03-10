@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AutoMarks | Next-Gen AI Mark Scanner</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="glass-bg"></div>
+    <main class="container">
+        <header>
+            <h1 class="gradient-text">AutoMarks</h1>
+            <p>Scan your marksheet using AI-powered digit recognition and EasyOCR.</p>
+        </header>
+
+        <section class="upload-section glass-panel">
+            <form action="/upload" method="POST" enctype="multipart/form-data" id="uploadForm">
+                
+                <div class="input-group" style="margin-bottom: 2rem; text-align: left;">
+                    <label for="rollNumber" style="display: block; margin-bottom: 0.5rem; color: var(--text-muted); font-weight: 600;">Student Roll Number / Name</label>
+                    <input type="text" name="roll_number" id="rollNumber" required placeholder="Enter uniquely identifiable Roll No." style="width: 100%; padding: 0.85rem 1rem; border-radius: 8px; border: 1px solid var(--glass-border); background: rgba(0,0,0,0.2); color: white; font-size: 1.1rem; outline: none; transition: border 0.2s;" onfocus="this.style.borderColor='var(--accent)'" onblur="this.style.borderColor='var(--glass-border)'">
+                </div>
+
+                <div class="drop-zone" id="dropZone">
+                    <div class="icon-camera"></div>
+                    <h2>Upload or Capture Marksheet</h2>
+                    <p>Drag & drop an image or use your phone's camera.</p>
+                    <input type="file" name="file" id="fileInput" accept="image/*" capture="camera" required>
+                    <button type="button" class="btn-primary" onclick="document.getElementById('fileInput').click()">Select Image</button>
+                </div>
+                <div id="previewContainer" class="hidden">
+                    <img id="imagePreview" alt="Image Preview" style="max-height: 400px; object-fit: contain;"/>
+                    <button type="submit" class="btn-success" style="width: 100%; margin-top: 1rem; padding: 1rem; font-size: 1.1rem;">Process Marks to Database</button>
+                </div>
+            </form>
+            
+            <div id="loadingOverlay" class="hidden">
+                <div class="spinner"></div>
+                <p>Analyzing grid layout & compiling database...</p>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        const fileInput = document.getElementById('fileInput');
+        const dropZone = document.getElementById('dropZone');
+        const previewContainer = document.getElementById('previewContainer');
+        const imagePreview = document.getElementById('imagePreview');
+        const uploadForm = document.getElementById('uploadForm');
+        const loadingOverlay = document.getElementById('loadingOverlay');
+
+        fileInput.addEventListener('change', function(e) {
+            handleFiles(this.files);
+        });
+
+        dropZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropZone.classList.add('dragover');
+        });
+
+        dropZone.addEventListener('dragleave', () => {
+            dropZone.classList.remove('dragover');
+        });
+
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('dragover');
+            fileInput.files = e.dataTransfer.files;
+            handleFiles(e.dataTransfer.files);
+        });
+
+        function handleFiles(files) {
+            if (files && files[0]) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    imagePreview.src = e.target.result;
+                    dropZone.classList.add('hidden');
+                    previewContainer.classList.remove('hidden');
+                }
+                reader.readAsDataURL(files[0]);
+            }
+        }
+
+        uploadForm.addEventListener('submit', () => {
+            loadingOverlay.classList.remove('hidden');
+        });
+    </script>
+</body>
+</html>
