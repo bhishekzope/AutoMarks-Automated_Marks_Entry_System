@@ -113,12 +113,14 @@ def process_image(img_path):
         x_center = sum([p[0] for p in bbox]) / 4
         ocr_elements.append({'text': text.strip(), 'x': x_center, 'y': y_center, 'bbox': bbox})
 
+    max_x = None
     obt_x = None
     for e in ocr_elements:
         t = e['text'].lower().replace('.', '').strip()
+        if 'max' in t:
+            max_x = e['x']
         if 'obt' in t or '0bt' in t:
             obt_x = e['x']
-            break
             
     if obt_x is None:
         obt_x = img.shape[1] * 0.75
@@ -160,39 +162,46 @@ def process_image(img_path):
         if has_subpart or len(r['cells']) >= 3:
             q_name, q_max = expected_q[q_index]
             
-            obt_cell = min(r['cells'], key=lambda c: abs(c['cx'] - obt_x))
+            obt_cell = None
+            for c in r['cells']:
+                if abs(c['cx'] - obt_x) < img.shape[1] * 0.2:
+                    if max_x and abs(c['cx'] - max_x) < abs(c['cx'] - obt_x):
+                        continue
+                    if obt_cell is None or abs(c['cx'] - obt_x) < abs(obt_cell['cx'] - obt_x):
+                        obt_cell = c
             
             mark = '-'
-            x, y, w, h = obt_cell['x'], obt_cell['y'], obt_cell['w'], obt_cell['h']
-            
-            # Map validation directly onto image for visual inspection
-            cv2.rectangle(img_debug, (x, y), (x+w, y+h), (0, 0, 255), 3) 
-            cv2.putText(img_debug, q_name, (x, y - 5), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 0, 255), 2)
-            
-            pad_x = int(w * 0.15)
-            pad_y = int(h * 0.15)
-            if h - 2*pad_y > 0 and w - 2*pad_x > 0:
-                crop_img = img[y+pad_y:y+h-pad_y, x+pad_x:x+w-pad_x]
+            if obt_cell is not None:
+                x, y, w, h = obt_cell['x'], obt_cell['y'], obt_cell['w'], obt_cell['h']
                 
-                if crop_img.size > 0:
-                    gray_crop = cv2.cvtColor(crop_img, cv2.COLOR_BGR2GRAY)
-                    _, thresh_crop = cv2.threshold(gray_crop, 128, 255, cv2.THRESH_BINARY_INV | cv2.THRESH_OTSU)
-                    coords = cv2.findNonZero(thresh_crop)
+                # Map validation directly onto image for visual inspection
+                cv2.rectangle(img_debug, (x, y), (x+w, y+h), (0, 0, 255), 3) 
+                cv2.putText(img_debug, q_name, (x, y - 5), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 0, 255), 2)
+                
+                pad_x = int(w * 0.15)
+                pad_y = int(h * 0.15)
+                if h - 2*pad_y > 0 and w - 2*pad_x > 0:
+                    crop_img = img[y+pad_y:y+h-pad_y, x+pad_x:x+w-pad_x]
                     
-                    if coords is not None:
-                        cx, cy, cw, ch = cv2.boundingRect(coords)
-                        aspect_ratio = float(cw) / float(ch) if ch != 0 else 1.0
-                        if aspect_ratio >= 1.25:
-                            mark = '-'
-                        else:
-                            mark_pred = predict_mark(crop_img)
-                            if mark_pred.isdigit():
-                                val = int(mark_pred)
-                                if val > q_max:
-                                    if val == 7: mark = '1'
-                                    else: mark = '-' # Nullify mark if constraint fails
-                                else:
-                                    mark = mark_pred
+                    if crop_img.size > 0:
+                        gray_crop = cv2.cvtColor(crop_img, cv2.COLOR_BGR2GRAY)
+                        _, thresh_crop = cv2.threshold(gray_crop, 128, 255, cv2.THRESH_BINARY_INV | cv2.THRESH_OTSU)
+                        coords = cv2.findNonZero(thresh_crop)
+                        
+                        if coords is not None:
+                            cx, cy, cw, ch = cv2.boundingRect(coords)
+                            aspect_ratio = float(cw) / float(ch) if ch != 0 else 1.0
+                            if aspect_ratio >= 1.25:
+                                mark = '-'
+                            else:
+                                mark_pred = predict_mark(crop_img)
+                                if mark_pred.isdigit():
+                                    val = int(mark_pred)
+                                    if val > q_max:
+                                        if val == 7: mark = '1'
+                                        else: mark = '-' # Nullify mark if constraint fails
+                                    else:
+                                        mark = mark_pred
             
             extracted_data.append({
                 "question": q_name,
